@@ -1,0 +1,367 @@
+// Firestore security rules for Helpdecks (Community iOS)
+//
+// Deploy (from this directory):
+//   npm i -g firebase-tools   # once
+//   firebase login
+//   firebase init firestore   # if no project is linked, pick the Firebase project with your app
+//   firebase deploy --only firestore:rules
+//
+// Or paste into Firebase Console → Firestore → Rules → Publish
+//
+// ===== Known trade-offs (tighten later) =====
+// - "usernames" must allow get without auth so email/password sign-in can resolve
+//   username → email in resolveLoginToEmail. That exposes the email for any guessed handle.
+//   Harden: move to a Cloud Function / callable to resolve login without exposing data.
+// - "notifications" can be created by any signed-in user; consider Cloud Functions to prevent spam.
+// - "circles" join/leave allows non-admins to change only memberIds + followerCount + immutable fields
+//   (stricter invariants = more rules code or server-side).
+// - DEBUG-only SeedDataService may fail against these rules unless you use the emulator, a
+//   separate dev project, or Admin SDK. Production should never ship a wide-open ruleset.
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // --- helpers ---------------------------------------------------------
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // --- usernames: username look-up (login & uniqueness) ------------------
+
+    // get must work without auth: AuthService.resolveLoginToEmail fetches this before sign-in.
+    match /usernames/{handle} {
+      allow get: if true;
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && request.resource.data.uid is string
+        && request.auth.uid == request.resource.data.uid
+        && request.resource.data.email is string;
+
+      allow update: if isSignedIn()
+        && request.auth.uid == resource.data.uid;
+
+      allow delete: if isOwner(resource.data.uid);
+    }
+
+    // --- users: signed-in members can view profiles; only the owner can write ---
+    // isAdmin / isBanned are Admin SDK–only (portal). Clients cannot set or clear them.
+
+    function userAdminFieldsUnchanged() {
+      let a = request.resource.data;
+      let b = resource.data;
+      return a.get('isAdmin', false) == b.get('isAdmin', false)
+        && a.get('isBanned', false) == b.get('isBanned', false);
+    }
+
+    function userCreateNoAdminFlags() {
+      return request.resource.data.get('isAdmin', false) == false
+        && request.resource.data.get('isBanned', false) == false;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && request.resource.data.id == userId
+        && userCreateNoAdminFlags();
+      allow update: if isOwner(userId) && userAdminFieldsUnchanged();
+      allow delete: if isOwner(userId);
+    }
+
+    // --- posts + comments ------------------------------------------------
+
+    function postImmutablesUnchanged() {
+      let a = request.resource.data;
+      let b = resource.data;
+      return a.id == b.id
+        && a.circleId == b.circleId
+        && a.circleName == b.circleName
+        && a.authorId == b.authorId
+        && a.authorName == b.authorName
+        && a.authorProfilePic == b.authorProfilePic
+        && a.helpKind == b.helpKind
+        && a.title == b.title
+        && a.body == b.body
+        && a.imageURL == b.imageURL
+        && a.timestamp == b.timestamp;
+    }
+
+    function postOrCommentOnly() {
+      return isSignedIn()
+        && request.resource.data.authorId == resource.data.authorId
+        && (request.auth.uid == resource.data.authorId
+            || (postImmutablesUnchanged()
+                && request.resource.data.diff(resource.data)
+                  .affectedKeys()
+                  .hasOnly(['likes', 'boosts', 'commentCount', 'shareCount'])));
+    }
+
+    match /posts/{postId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.auth.uid == request.resource.data.authorId;
+      allow update: if postOrCommentOnly();
+      allow delete: if isOwner(resource.data.authorId);
+
+      match /comments/{commentId} {
+        allow get, list: if isSignedIn();
+        allow create: if isSignedIn()
+          && request.auth.uid == request.resource.data.authorId
+          && request.resource.data.postId == postId;
+        allow update, delete: if isOwner(resource.data.authorId);
+      }
+    }
+
+    // --- helpCards (deck swipes) -----------------------------------------
+
+    function helpCardCoreUnchanged() {
+      let a = request.resource.data;
+      let b = resource.data;
+      return a.id == b.id
+        && a.authorId == b.authorId
+        && a.title == b.title
+        && a.cardDescription == b.cardDescription
+        && a.skill == b.skill
+        && a.urgency == b.urgency
+        && a.isRemote == b.isRemote
+        && a.latitude == b.latitude
+        && a.longitude == b.longitude
+        && a.locationName == b.locationName
+        && a.imageURL == b.imageURL
+        && a.circleId == b.circleId
+        && a.status == b.status
+        && a.timestamp == b.timestamp
+        && a.expiresAt == b.expiresAt
+        // monootonic swipe lists (FieldValue.arrayUnion in app)
+        && a.swipedRightUserIds is list
+        && a.swipedLeftUserIds is list
+        && b.swipedRightUserIds is list
+        && b.swipedLeftUserIds is list
+        && a.swipedRightUserIds.hasAll(b.swipedRightUserIds)
+        && a.swipedLeftUserIds.hasAll(b.swipedLeftUserIds);
+    }
+
+    function helpCardSwipeOrAuthor() {
+      return isSignedIn()
+        && request.resource.data.authorId == resource.data.authorId
+        && (request.auth.uid == resource.data.authorId
+            || (helpCardCoreUnchanged()
+                && request.resource.data
+                  .diff(resource.data)
+                  .affectedKeys()
+                  .hasOnly(['swipedRightUserIds', 'swipedLeftUserIds'])));
+    }
+
+    match /helpCards/{cardId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.auth.uid == request.resource.data.authorId;
+      allow update: if helpCardSwipeOrAuthor();
+      allow delete: if isOwner(resource.data.authorId);
+    }
+
+    // --- circles ---------------------------------------------------------
+
+    function circleNameDescIconCategoryUnchanged() {
+      let a = request.resource.data;
+      let b = resource.data;
+      // Includes adminIds so join/leave cannot self-promote.
+      return a.id == b.id
+        && a.name == b.name
+        && a.circleDescription == b.circleDescription
+        && a.iconName == b.iconName
+        && a.category == b.category
+        && a.creatorId == b.creatorId
+        && a.adminIds is list
+        && b.adminIds is list
+        && a.adminIds == b.adminIds
+        && a.isPromoted == b.isPromoted
+        && a.isPublic == b.isPublic
+        && a.get('isArchived', false) == b.get('isArchived', false)
+        && a.inviteCode == b.inviteCode
+        && a.groupType == b.groupType
+        && a.country == b.country
+        && a.region == b.region
+        && a.isPopular == b.isPopular
+        && a.createdAt == b.createdAt;
+    }
+
+    // Catalog / promo fields — only Admin SDK (portal) may change these.
+    function circleAdminOnlyFieldsUnchanged() {
+      let a = request.resource.data;
+      let b = resource.data;
+      return a.isPromoted == b.isPromoted
+        && a.isPopular == b.isPopular
+        && a.groupType == b.groupType
+        && a.country == b.country
+        && a.region == b.region
+        && a.get('isArchived', false) == b.get('isArchived', false);
+    }
+
+    function isCircleAdmin() {
+      return isSignedIn()
+        && (request.auth.uid in resource.data.adminIds
+            || (resource.data.creatorId is string
+                && request.auth.uid == resource.data.creatorId));
+    }
+
+    // Join: +1 self in memberIds, +1 followerCount; all else matches circleNameDesc... pattern.
+    function isJoiningCircle() {
+      let a = request.resource.data;
+      let b = resource.data;
+      return a.memberIds is list
+        && b.memberIds is list
+        && a.memberIds.hasAll(b.memberIds)
+        && a.memberIds.size() == b.memberIds.size() + 1
+        && a.memberIds.hasAll([request.auth.uid])
+        && !b.memberIds.hasAll([request.auth.uid])
+        && a.followerCount == b.followerCount + 1
+        && circleNameDescIconCategoryUnchanged();
+    }
+
+    // Leave: -1 self, -1 followers.
+    function isLeavingCircle() {
+      let a = request.resource.data;
+      let b = resource.data;
+      return a.memberIds is list
+        && b.memberIds is list
+        && b.memberIds.hasAll(a.memberIds)
+        && a.memberIds.size() + 1 == b.memberIds.size()
+        && b.memberIds.hasAll([request.auth.uid])
+        && !a.memberIds.hasAll([request.auth.uid])
+        && a.followerCount + 1 == b.followerCount
+        && circleNameDescIconCategoryUnchanged();
+    }
+
+    function circleUpdateAllowed() {
+      return (isCircleAdmin() && circleAdminOnlyFieldsUnchanged())
+        || isJoiningCircle()
+        || isLeavingCircle();
+    }
+
+    match /circles/{circleId} {
+      allow get, list: if isSignedIn();
+      // Clients may create user circles but cannot promote / archive / mark popular.
+      allow create: if isSignedIn()
+        && request.auth.uid == request.resource.data.creatorId
+        && request.auth.uid in request.resource.data.adminIds
+        && request.auth.uid in request.resource.data.memberIds
+        && request.resource.data.isPromoted == false
+        && request.resource.data.get('isPopular', false) == false
+        && request.resource.data.get('isArchived', false) == false;
+      allow update: if circleUpdateAllowed();
+      allow delete: if isCircleAdmin();
+    }
+
+    // --- message requests (offers) --------------------------------------
+
+    function messageRequestCoreUnchanged() {
+      let a = request.resource.data;
+      let b = resource.data;
+      return a.id == b.id
+        && a.requesterId == b.requesterId
+        && a.recipientId == b.recipientId
+        && a.postId == b.postId
+        && a.postTitle == b.postTitle
+        && a.postCircleName == b.postCircleName
+        && a.requesterName == b.requesterName
+        && a.requesterProfilePic == b.requesterProfilePic
+        && a.createdAt == b.createdAt;
+    }
+
+    match /messageRequests/{requestId} {
+      allow get, list: if isSignedIn()
+        && (request.auth.uid == resource.data.requesterId
+            || request.auth.uid == resource.data.recipientId);
+
+      allow create: if isSignedIn()
+        && request.auth.uid == request.resource.data.requesterId
+        && request.resource.data.requesterId is string
+        && request.resource.data.recipientId is string
+        && request.resource.data.requesterId != request.resource.data.recipientId
+        && request.resource.data.status == 'pending'
+        && request.resource.data.id == requestId;
+
+      // Approve / deny: recipient; only status + optional chatId change.
+      allow update: if isSignedIn()
+        && request.auth.uid == resource.data.recipientId
+        && messageRequestCoreUnchanged()
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'chatId']);
+
+      allow delete: if isSignedIn()
+        && (request.auth.uid == resource.data.requesterId
+            || request.auth.uid == resource.data.recipientId);
+    }
+
+    // --- notifications (written by client; tighten with Cloud Functions) ---
+
+    match /notifications/{notifId} {
+      allow get, list: if isSignedIn() && request.auth.uid == resource.data.userId;
+      // Client creates notifications for *other* users; restrict types & fields in a follow-up.
+      allow create: if isSignedIn()
+        && request.resource.data.userId is string
+        && request.resource.data.read == false
+        && request.resource.data.type is string;
+      allow update, delete: if isOwner(resource.data.userId);
+    }
+
+    // --- private chats (1:1 after help offer accepted) -------------------
+
+    function isChatParticipant(chatId) {
+      return isSignedIn()
+        && request.auth.uid in get(/databases/$(database)/documents/privateChats/$(chatId)).data.participantIds;
+    }
+
+    match /privateChats/{chatId} {
+      allow get: if isSignedIn()
+        && request.auth.uid in resource.data.participantIds;
+      allow list: if false;
+      allow create: if isSignedIn()
+        && request.auth.uid in request.resource.data.participantIds
+        && request.resource.data.participantIds.size() == 2;
+      // PATCH/set on an existing chat (and REST upserts) use update, not create.
+      allow update: if isSignedIn()
+        && request.auth.uid in request.resource.data.participantIds
+        && request.resource.data.participantIds.size() == 2
+        && (!('participantIds' in resource.data)
+            || request.auth.uid in resource.data.participantIds);
+      allow delete: if isSignedIn()
+        && request.auth.uid in resource.data.participantIds;
+
+      match /messages/{messageId} {
+        allow get, list: if isChatParticipant(chatId);
+        allow create: if isChatParticipant(chatId)
+          && request.auth.uid == request.resource.data.senderId
+          && request.resource.data.text is string;
+        allow update, delete: if isChatParticipant(chatId)
+          && request.auth.uid == resource.data.senderId;
+      }
+    }
+
+    // --- reports (Guideline 1.2): write-only from the app; reviewed in Firebase Console ---
+
+    match /reports/{reportId} {
+      allow create: if isSignedIn()
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.reportedUserId is string
+        && request.resource.data.contentType in ['post', 'comment', 'helpCard', 'message', 'user']
+        && request.resource.data.contentId is string
+        && request.resource.data.status == 'open';
+      allow read, update, delete: if false;
+    }
+
+    // Legacy top-level messages collection (unused)
+    match /messages/{m} {
+      allow read, write: if false;
+    }
+  }
+}

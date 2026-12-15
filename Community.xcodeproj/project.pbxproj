@@ -6,6 +6,17 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		C024C6E52F4A7171006A46C3 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = C024C6E42F4A7171006A46C3 /* FirebaseCore */; };
+		C024C6E72F4A717A006A46C3 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = C024C6E62F4A717A006A46C3 /* FirebaseAuth */; };
+		C024C6E92F4A7181006A46C3 /* FirebaseStorage in Frameworks */ = {isa = PBXBuildFile; productRef = C024C6E82F4A7181006A46C3 /* FirebaseStorage */; };
+		C024C6EB2F4A718F006A46C3 /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = C024C6EA2F4A718F006A46C3 /* FirebaseMessaging */; };
+		C024C6ED2F4A7194006A46C3 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = C024C6EC2F4A7194006A46C3 /* FirebaseFirestore */; };
+		C024C6EF2F4A719B006A46C3 /* FirebaseFunctions in Frameworks */ = {isa = PBXBuildFile; productRef = C024C6EE2F4A719B006A46C3 /* FirebaseFunctions */; };
+		C05C473B2F5E2ECD00A1089A /* HelpDeskFonts in Frameworks */ = {isa = PBXBuildFile; productRef = C024C6F22F4A7A00006A46C3 /* HelpDeskFonts */; };
+		C0DBDCE82F86E6E2008279C3 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = C0ECOAUT2026PRD00006A46C3 /* GoogleSignIn */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		C024C6872F4A6F15006A46C3 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -52,6 +63,14 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C0DBDCE82F86E6E2008279C3 /* GoogleSignIn in Frameworks */,
+				C05C473B2F5E2ECD00A1089A /* HelpDeskFonts in Frameworks */,
+				C024C6EB2F4A718F006A46C3 /* FirebaseMessaging in Frameworks */,
+				C024C6E52F4A7171006A46C3 /* FirebaseCore in Frameworks */,
+				C024C6E72F4A717A006A46C3 /* FirebaseAuth in Frameworks */,
+				C024C6EF2F4A719B006A46C3 /* FirebaseFunctions in Frameworks */,
+				C024C6ED2F4A7194006A46C3 /* FirebaseFirestore in Frameworks */,
+				C024C6E92F4A7181006A46C3 /* FirebaseStorage in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -78,6 +97,7 @@
 				C024C6792F4A6F12006A46C3 /* Community */,
 				C024C6892F4A6F15006A46C3 /* CommunityTests */,
 				C024C6932F4A6F15006A46C3 /* CommunityUITests */,
+				C024C6E32F4A7171006A46C3 /* Frameworks */,
 				C024C6782F4A6F12006A46C3 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -90,6 +110,13 @@
 				C024C6902F4A6F15006A46C3 /* CommunityUITests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		C024C6E32F4A7171006A46C3 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = Frameworks;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -112,6 +139,14 @@
 			);
 			name = Community;
 			packageProductDependencies = (
+				C024C6E42F4A7171006A46C3 /* FirebaseCore */,
+				C024C6E62F4A717A006A46C3 /* FirebaseAuth */,
+				C024C6E82F4A7181006A46C3 /* FirebaseStorage */,
+				C024C6EA2F4A718F006A46C3 /* FirebaseMessaging */,
+				C024C6EC2F4A7194006A46C3 /* FirebaseFirestore */,
+				C024C6EE2F4A719B006A46C3 /* FirebaseFunctions */,
+				C024C6F22F4A7A00006A46C3 /* HelpDeskFonts */,
+				C0ECOAUT2026PRD00006A46C3 /* GoogleSignIn */,
 			);
 			productName = Community;
 			productReference = C024C6772F4A6F12006A46C3 /* Community.app */;
@@ -195,6 +230,11 @@
 			);
 			mainGroup = C024C66E2F4A6F12006A46C3;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				C024C6E22F4A709F006A46C3 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+				C024C6F02F4A7A00006A46C3 /* XCLocalSwiftPackageReference "HelpDeskFonts" */,
+				C0ECOAUT2026PKG00006A46C3 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = C024C6782F4A6F12006A46C3 /* Products */;
 			projectDirPath = "";
@@ -393,10 +433,13 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Community/Community.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 1.9;
+				DEVELOPMENT_TEAM = X92394XUFX;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -406,7 +449,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.9;
 				PRODUCT_BUNDLE_IDENTIFIER = mindset.Community;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -420,10 +463,13 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Community/Community.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 1.9;
+				DEVELOPMENT_TEAM = X92394XUFX;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -433,7 +479,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.9;
 				PRODUCT_BUNDLE_IDENTIFIER = mindset.Community;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -450,7 +496,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.5;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.3;
 				PRODUCT_BUNDLE_IDENTIFIER = mindset.CommunityTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -468,7 +514,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.5;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.3;
 				PRODUCT_BUNDLE_IDENTIFIER = mindset.CommunityTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -484,7 +530,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.3;
 				PRODUCT_BUNDLE_IDENTIFIER = mindset.CommunityUITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -500,7 +546,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.3;
 				PRODUCT_BUNDLE_IDENTIFIER = mindset.CommunityUITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -550,6 +596,75 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		C024C6F02F4A7A00006A46C3 /* XCLocalSwiftPackageReference "HelpDeskFonts" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = HelpDeskFonts;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		C024C6E22F4A709F006A46C3 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 12.9.0;
+			};
+		};
+		C0ECOAUT2026PKG00006A46C3 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google/GoogleSignIn-iOS";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 7.0.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		C024C6E42F4A7171006A46C3 /* FirebaseCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C024C6E22F4A709F006A46C3 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCore;
+		};
+		C024C6E62F4A717A006A46C3 /* FirebaseAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C024C6E22F4A709F006A46C3 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAuth;
+		};
+		C024C6E82F4A7181006A46C3 /* FirebaseStorage */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C024C6E22F4A709F006A46C3 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseStorage;
+		};
+		C024C6EA2F4A718F006A46C3 /* FirebaseMessaging */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C024C6E22F4A709F006A46C3 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseMessaging;
+		};
+		C024C6EC2F4A7194006A46C3 /* FirebaseFirestore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C024C6E22F4A709F006A46C3 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseFirestore;
+		};
+		C024C6EE2F4A719B006A46C3 /* FirebaseFunctions */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C024C6E22F4A709F006A46C3 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseFunctions;
+		};
+		C024C6F22F4A7A00006A46C3 /* HelpDeskFonts */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C024C6F02F4A7A00006A46C3 /* XCLocalSwiftPackageReference "HelpDeskFonts" */;
+			productName = HelpDeskFonts;
+		};
+		C0ECOAUT2026PRD00006A46C3 /* GoogleSignIn */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C0ECOAUT2026PKG00006A46C3 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
+			productName = GoogleSignIn;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = C024C66F2F4A6F12006A46C3 /* Project object */;
 }

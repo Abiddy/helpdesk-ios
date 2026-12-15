@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>Helpdesk</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose a profile photo so people in the community can recognize you.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>HelpDesk uses your location to show nearby help requests on HelpDeck and distance filters. Your exact location is never shared on posts.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.583628095394-7f900bvpkmpf14tasdalpnsgg3l1m2qq</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
