@@ -9,6 +9,14 @@ import UIKit
 import SwiftUI
 
 struct Constants {
+    /// Public web address that post links point to (served by the admin portal's /p/<id> page).
+    /// Change this one value when a custom domain (e.g. helpdesk.app) is connected.
+    static let shareBaseURL = "https://helpdesk-admin--community-d0f50.us-central1.hosted.app"
+
+    static func shareURL(postId: String) -> URL {
+        URL(string: "\(shareBaseURL)/p/\(postId)")!
+    }
+
     /// Fixed height for location-group cover photos (group header banner).
     struct UI {
         static let groupCoverPhotoHeight: CGFloat = 200

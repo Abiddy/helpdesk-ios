@@ -12,6 +12,7 @@ struct ContentView: View {
     @EnvironmentObject var savedPostsService: SavedPostsService
     @EnvironmentObject var moderationService: ModerationService
     @EnvironmentObject var notificationService: NotificationService
+    @EnvironmentObject var supportService: SupportService
     @State private var isResolvingSession = true
 
     var body: some View {
@@ -56,6 +57,7 @@ struct ContentView: View {
             syncMessageOfferBadgeListener()
             if authViewModel.isSignedIn {
                 notificationService.startListening()
+                supportService.startWatchingThread()
             }
             Task { await authViewModel.authService.validateSessionOrForceRelogin() }
         }
@@ -72,17 +74,27 @@ struct ContentView: View {
             syncMessageOfferBadgeListener()
             if signedIn {
                 notificationService.startListening()
+                supportService.startWatchingThread()
                 Task {
                     await savedPostsService.loadSavedPosts()
                     await moderationService.load()
                 }
             } else {
                 notificationService.stopListening()
+                supportService.stopAll()
                 savedPostsService.clearLocalState()
                 moderationService.clearLocalState()
             }
         }
-        .onChange(of: authViewModel.hasCompletedOnboarding) { _, _ in
+        .alert("Welcome back", isPresented: Binding(
+            get: { authViewModel.authService.accountRestoredNotice },
+            set: { if !$0 { authViewModel.authService.accountRestoredNotice = false } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Your account deletion was cancelled, and your posts are visible again.")
+        }
+                .onChange(of: authViewModel.hasCompletedOnboarding) { _, _ in
             syncMessageOfferBadgeListener()
         }
     }

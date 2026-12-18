@@ -16,6 +16,7 @@ struct NotificationsView: View {
 
     @State private var openedPost: Post?
     @State private var showOpenedPost = false
+    @State private var showSupport = false
     @State private var openingNotificationId: String?
     private let postService = PostService()
 
@@ -67,6 +68,9 @@ struct NotificationsView: View {
             }
         }
         .background(Theme.background)
+        .navigationDestination(isPresented: $showSupport) {
+            SupportChatView()
+        }
         .navigationDestination(isPresented: $showOpenedPost) {
             if let openedPost {
                 PostDetailView(post: openedPost)
@@ -187,12 +191,14 @@ struct NotificationsView: View {
 
     // MARK: - Tap routing
 
-    private enum Destination { case messages, post(String), none }
+    private enum Destination { case messages, post(String), support, none }
 
     private func destination(for item: AppNotification) -> Destination {
         switch item.type {
-        case "offer_to_help", "mention", "offer_approved":
+        case "offer_to_help", "mention", "offer_approved", "direct_message":
             return .messages
+        case "support_reply":
+            return .support
         case "like", "post_liked", "comment", "new_comment":
             if let postId = item.data["postId"], !postId.isEmpty { return .post(postId) }
             return .none
@@ -222,6 +228,8 @@ struct NotificationsView: View {
                     showOpenedPost = true
                 }
             }
+        case .support:
+            showSupport = true
         case .none:
             break
         }

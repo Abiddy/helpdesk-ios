@@ -16,12 +16,19 @@ struct PostCardView: View {
 
     @EnvironmentObject private var savedPostsService: SavedPostsService
     @EnvironmentObject private var moderationService: ModerationService
+    @EnvironmentObject private var messageRequestService: MessageRequestService
+    @Environment(\.hideMainTabBar) private var hideMainTabBar
 
     @StateObject private var postService = PostService()
     @StateObject private var circleService = CircleService()
     @State private var offerSubmitted = false
     /// Tapping anywhere on the card (outside its buttons) opens the Help card.
     @State private var showDetail = false
+    /// Message button → direct chat with the poster.
+    @State private var chatTarget: MessageRequestService.DirectChatTarget?
+    @State private var showChat = false
+    @State private var isOpeningChat = false
+    @State private var messageError: String?
     @State private var showOfferConfirm = false
     @State private var showDeleteConfirm = false
     @State private var isDeleting = false
@@ -147,6 +154,34 @@ struct PostCardView: View {
             NavigationLink(destination: PostDetailView(post: post), isActive: $showDetail) { EmptyView() }
                 .hidden()
         )
+        .background(
+            NavigationLink(isActive: $showChat) {
+                if let chatTarget {
+                    DirectChatView(
+                        chatId: chatTarget.chatId,
+                        otherUserId: chatTarget.otherUserId,
+                        otherUserName: chatTarget.otherUserName,
+                        linkedPostId: chatTarget.postId,
+                        linkedPostTitle: chatTarget.postTitle,
+                        sourceType: "post",
+                        hideMainTabBar: hideMainTabBar
+                    )
+                }
+            } label: { EmptyView() }
+            .hidden()
+        )
+        .onChange(of: showChat) { _, open in
+            // Back from the chat to the feed: bring the tab bar back.
+            if !open { hideMainTabBar.wrappedValue = false }
+        }
+        .alert(
+            "Couldn’t open chat",
+            isPresented: Binding(get: { messageError != nil }, set: { if !$0 { messageError = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(messageError ?? "")
+        }
         .sheet(isPresented: $showOfferConfirm) { offerConfirmSheet }
         .fullScreenCover(isPresented: $showManageGroups) {
             SelectGroupsView(
@@ -544,13 +579,79 @@ struct PostCardView: View {
             if isAskPost {
                 boostButton
                     .padding(.leading, 16)
-                offerButton
-                    .padding(.leading, 16)
+                if !isOwnPost {
+                    messageButton
+                        .padding(.leading, 18)
+                }
             }
 
             Spacer(minLength: 0)
+
+            shareButton
         }
         .padding(.top, 2)
+    }
+
+    /// Soft speech bubble: opens a chat with the poster straight away (replaces Offer).
+    private var messageButton: some View {
+        Button {
+            Task { await openChat() }
+        } label: {
+            Group {
+                if isOpeningChat {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Image("IconMessage")
+                        .renderingMode(.template)
+                        .resizable()
+                        .scaledToFit()
+                }
+            }
+            .frame(width: 20, height: 20)
+            .foregroundStyle(actionInk)
+            .frame(height: 32)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plainTap)
+        .disabled(isOpeningChat || currentUserId.isEmpty)
+        .accessibilityLabel("Message \(post.authorHandle)")
+    }
+
+    /// Forward arrow: opens the phone's share sheet with the post's link.
+    private var shareButton: some View {
+        ShareLink(
+            item: Constants.shareURL(postId: post.id),
+            subject: Text(shareTitle),
+            message: Text("\(shareTitle) — on HelpDesk")
+        ) {
+            Image("IconShare")
+                .renderingMode(.template)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 20, height: 20)
+                .foregroundStyle(actionInk)
+                .frame(width: 32, height: 32)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plainTap)
+        .accessibilityLabel("Share post")
+    }
+
+    private var shareTitle: String {
+        let t = post.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.isEmpty ? String(post.body.prefix(80)) : t
+    }
+
+    private func openChat() async {
+        guard !isOpeningChat else { return }
+        isOpeningChat = true
+        defer { isOpeningChat = false }
+        do {
+            chatTarget = try await messageRequestService.startDirectChat(post: post)
+            showChat = true
+        } catch {
+            messageError = error.localizedDescription
+        }
     }
 
     private var boostButton: some View {

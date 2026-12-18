@@ -178,6 +178,18 @@ class AuthViewModel: ObservableObject {
         }
     }
 
+    /// Schedules deletion in 30 days and signs out (Settings → Delete account).
+    func requestAccountDeletion() async {
+        profileActionError = nil
+        do {
+            try await authService.requestAccountDeletion()
+            isSignedIn = false
+            hasCompletedOnboarding = true
+        } catch {
+            profileActionError = authService.errorMessage ?? error.localizedDescription
+        }
+    }
+
     func deleteAccount(password: String?) async {
         profileActionError = nil
         do {

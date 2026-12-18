@@ -103,6 +103,101 @@ class MessageRequestService: ObservableObject {
         )
     }
 
+    // MARK: - Message button (direct chat, no accept step)
+
+    struct DirectChatTarget: Identifiable, Hashable {
+        let chatId: String
+        let otherUserId: String
+        let otherUserName: String
+        let postId: String
+        let postTitle: String
+        var id: String { chatId }
+    }
+
+    /// Opens (or reuses) the 1:1 chat with a post's author and links the post to it.
+    /// The chat shows up in Messages for both people straight away.
+    func startDirectChat(post: Post) async throws -> DirectChatTarget {
+        guard let currentUserId = Auth.auth().currentUser?.uid else {
+            throw MessageRequestError.notAuthenticated
+        }
+        guard currentUserId != post.authorId else {
+            throw MessageRequestError.cannotOfferOnOwnPost
+        }
+        let otherId = post.authorId
+        let chatId = [currentUserId, otherId].sorted().joined(separator: "_")
+        let title = post.title.isEmpty ? String(post.body.prefix(80)) : post.title
+        let otherName = post.authorName
+
+        // 1) Chat document with this post on its timeline.
+        try await upsertChat(
+            chatId: chatId,
+            participants: [currentUserId, otherId],
+            item: ["id": post.id, "title": title, "sourceType": "post"]
+        )
+
+        // 2) An approved "direct" request so both inboxes list the chat (once per pair).
+        let existing = try await messageRequestsCollection
+            .whereField("requesterId", isEqualTo: currentUserId)
+            .whereField("recipientId", isEqualTo: otherId)
+            .getDocuments()
+        let alreadyListed = existing.documents.contains { ($0.data()["chatId"] as? String) == chatId }
+
+        let userDoc = try await db.collection("users").document(currentUserId).getDocument()
+        let myName = userDoc.data()?["name"] as? String ?? "Someone"
+        let myPic = userDoc.data()?["profilePictureURL"] as? String
+
+        if !alreadyListed {
+            let requestId = UUID().uuidString
+            try await messageRequestsCollection.document(requestId).setData([
+                "id": requestId,
+                "requesterId": currentUserId,
+                "requesterName": myName,
+                "requesterProfilePic": myPic as Any,
+                "recipientId": otherId,
+                "recipientName": otherName,
+                "postId": post.id,
+                "postTitle": title,
+                "postCircleName": post.circleName,
+                "sourceType": "post",
+                "status": "approved",
+                "kind": "direct",
+                "chatId": chatId,
+                "createdAt": Timestamp(date: Date()),
+            ])
+        }
+
+        try? await createNotification(
+            userId: otherId,
+            type: "direct_message",
+            title: "\(myName) wants to chat",
+            body: "About \"\(title)\"",
+            data: ["chatId": chatId, "postId": post.id]
+        )
+
+        return DirectChatTarget(chatId: chatId, otherUserId: otherId, otherUserName: otherName, postId: post.id, postTitle: title)
+    }
+
+    /// Creates the chat if needed and adds `item` to its timeline (newest first, no duplicates).
+    private func upsertChat(chatId: String, participants: [String], item: [String: Any]) async throws {
+        let chatRef = db.collection(Constants.FirestoreCollections.privateChats).document(chatId)
+        let snap = try await chatRef.getDocument()
+        let existing = snap.data() ?? [:]
+        var linkedItems = existing["linkedItems"] as? [[String: Any]] ?? []
+        let itemId = item["id"] as? String ?? ""
+        if !itemId.isEmpty, !linkedItems.contains(where: { ($0["id"] as? String) == itemId }) {
+            var entry = item
+            entry["createdAt"] = Timestamp(date: Date())
+            linkedItems.insert(entry, at: 0)
+        }
+        var data: [String: Any] = [
+            "id": chatId,
+            "participantIds": participants,
+            "linkedItems": linkedItems,
+        ]
+        if existing["createdAt"] == nil { data["createdAt"] = Timestamp(date: Date()) }
+        try await chatRef.setData(data, merge: true)
+    }
+
     /// HelpDeck swipe-right: notify the card author and create a pending inbox offer.
     func submitOfferToHelp(card: HelpCard) async throws {
         guard let currentUserId = Auth.auth().currentUser?.uid else {

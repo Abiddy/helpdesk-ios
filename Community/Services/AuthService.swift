@@ -75,6 +75,8 @@ class AuthService: ObservableObject {
     private static let usernamePattern = try? NSRegularExpression(pattern: #"^[a-z0-9]+(-[a-z0-9]+)*$"#)
 
     @Published var currentUser: User?
+    /// Set when someone signs back in during their 30-day deletion window (deletion is cancelled).
+    @Published var accountRestoredNotice = false
     @Published var isAuthenticated = false
     @Published var isLoading = false
     /// True while cold-launch session restore / profile fetch is in flight.
@@ -314,6 +316,11 @@ class AuthService: ObservableObject {
                 errorMessage = "Please login again"
                 try? signOut()
                 return
+            }
+            // Signed back in within the 30-day window: cancel the scheduled deletion.
+            if profileDoc.data()?["deletionRequestedAt"] != nil {
+                await cancelAccountDeletion(userId: userId)
+                accountRestoredNotice = true
             }
             if let email = auth.currentUser?.email {
                 try? await ensureUsernameAssigned(userId: userId, email: email)
@@ -733,6 +740,54 @@ class AuthService: ObservableObject {
     }
 
     /// Permanently deletes Firestore profile data and the Firebase Auth account.
+    // MARK: - Account deletion (30-day grace period)
+
+    static let deletionGraceDays = 30
+
+    /// Hides the account and its posts now; the admin portal permanently deletes everything
+    /// after 30 days. Signing back in before then cancels it (see loadUserData).
+    func requestAccountDeletion() async throws {
+        errorMessage = nil
+        guard let uid = auth.currentUser?.uid else { throw AuthError.noUser }
+        let deleteOn = Calendar.current.date(byAdding: .day, value: Self.deletionGraceDays, to: Date()) ?? Date()
+        do {
+            try await db.collection("users").document(uid).setData([
+                "deletionRequestedAt": FieldValue.serverTimestamp(),
+                "deletionScheduledFor": Timestamp(date: deleteOn),
+            ], merge: true)
+            try await setContentHidden(userId: uid, hidden: true)
+        } catch {
+            errorMessage = authErrorMessage(for: error)
+            throw error
+        }
+        try signOut()
+    }
+
+    func cancelAccountDeletion(userId: String) async {
+        try? await db.collection("users").document(userId).updateData([
+            "deletionRequestedAt": FieldValue.delete(),
+            "deletionScheduledFor": FieldValue.delete(),
+        ])
+        try? await setContentHidden(userId: userId, hidden: false)
+    }
+
+    /// Hides (or brings back) the person's posts and help cards. Only touches items hidden for deletion,
+    /// so posts a moderator hid stay hidden.
+    private func setContentHidden(userId: String, hidden: Bool) async throws {
+        for collection in ["posts", "helpCards"] {
+            let snap = try await db.collection(collection).whereField("authorId", isEqualTo: userId).getDocuments()
+            for doc in snap.documents {
+                let d = doc.data()
+                if hidden {
+                    guard (d["isHidden"] as? Bool) != true else { continue }
+                    try await doc.reference.updateData(["isHidden": true, "hiddenReason": "account_deletion"])
+                } else if (d["hiddenReason"] as? String) == "account_deletion" {
+                    try await doc.reference.updateData(["isHidden": false, "hiddenReason": FieldValue.delete()])
+                }
+            }
+        }
+    }
+
     func deleteAccount(password: String? = nil) async throws {
         errorMessage = nil
         guard let user = auth.currentUser else { throw AuthError.noUser }

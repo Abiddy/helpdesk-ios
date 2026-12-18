@@ -18,6 +18,16 @@
 				<string>com.googleusercontent.apps.583628095394-7f900bvpkmpf14tasdalpnsgg3l1m2qq</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLName</key>
+			<string>helpdesk.post</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>helpdesk</string>
+			</array>
+		</dict>
 	</array>
 </dict>
 </plist>

@@ -9,6 +9,7 @@ import PhotosUI
 import HelpDeskFonts
 
 struct MainTabView: View {
+    @EnvironmentObject private var deepLinkRouter: DeepLinkRouter
     @State private var selectedTab = 0
     @State private var showCreatePost = false
     @State private var showCreateHelpCard = false
@@ -45,6 +46,13 @@ struct MainTabView: View {
         .animation(.easeOut(duration: 0.12), value: selectedTab)
         .animation(.easeInOut(duration: 0.28), value: showCreatePost)
         .environment(\.hideMainTabBar, $hideTabBarForPostDetail)
+        // A shared post link was opened: show that post's Help card on top.
+        .fullScreenCover(item: $deepLinkRouter.pendingPost) { link in
+            NavigationStack {
+                LinkedPostHelpCardView(postId: link.id)
+            }
+            .preferredColorScheme(.dark)
+        }
         .onChange(of: showCreatePost) { _, isShowing in
             hideTabBarForCreatePost = isShowing
         }
@@ -307,6 +315,7 @@ struct HomeView: View {
     @EnvironmentObject var followService: FollowService
     @EnvironmentObject var messageRequestService: MessageRequestService
     @EnvironmentObject var notificationService: NotificationService
+    @EnvironmentObject var supportService: SupportService
 
     private var visiblePosts: [Post] { feedViewModel.posts }
 
@@ -416,6 +425,27 @@ struct HomeView: View {
                     : "Notifications"
             )
 
+            // HelpDesk Support: quick answers + chat with the team. Green dot = the team replied.
+            NavigationLink {
+                SupportChatView()
+            } label: {
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: "headphones")
+                        .font(.system(size: 19, weight: .medium))
+                        .foregroundStyle(.primary)
+                        .frame(width: 36, height: 36)
+                    if supportService.hasUnreadReply {
+                        Circle()
+                            .fill(Theme.accent)
+                            .frame(width: 9, height: 9)
+                            .overlay(Circle().stroke(Theme.background, lineWidth: 2))
+                            .offset(x: -3, y: 5)
+                    }
+                }
+            }
+            .buttonStyle(.plainTap)
+            .accessibilityLabel(supportService.hasUnreadReply ? "HelpDesk Support, new reply" : "HelpDesk Support")
+
             Spacer(minLength: 0)
 
             HStack(spacing: 7) {
@@ -432,6 +462,9 @@ struct HomeView: View {
             }
 
             Spacer(minLength: 0)
+
+            // Keeps the logo centred now that the left side has two icons.
+            Color.clear.frame(width: 36, height: 36)
 
             Button {
                 withAnimation(.easeOut(duration: 0.12)) {
@@ -596,18 +629,12 @@ struct ProfileView: View {
                         .environmentObject(authViewModel)
                 }
             }
-            .confirmationDialog(
-                "Delete account?",
-                isPresented: $showDeleteConfirm,
-                titleVisibility: .visible
-            ) {
-                Button("Delete permanently", role: .destructive) {
-                    deleteConfirmWord = ""
-                    showDeletePasswordSheet = true
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("This removes your profile and sign-in. This cannot be undone.")
+            // Delete account → the sheet that explains the 30-day window and confirms.
+            .onChange(of: showDeleteConfirm) { _, show in
+                guard show else { return }
+                showDeleteConfirm = false
+                deleteConfirmWord = ""
+                showDeletePasswordSheet = true
             }
             .sheet(isPresented: $showDeletePasswordSheet) {
                 deleteAccountPasswordSheet
@@ -1488,8 +1515,6 @@ struct ChangePasscodeView: View {
 struct DeleteAccountPanel: View {
     @EnvironmentObject var authViewModel: AuthViewModel
     @State private var showDeleteConfirm = false
-    @State private var showDeletePasswordSheet = false
-    @State private var deleteConfirmWord = ""
     @State private var isDeleting = false
 
     var body: some View {
@@ -1498,7 +1523,7 @@ struct DeleteAccountPanel: View {
                 .font(.manrope(.subheadline, weight: .bold))
                 .foregroundStyle(.red)
 
-            Text("Permanently delete your account and profile data from HelpDesk. You will need to confirm before deletion completes.")
+            Text("Your account is hidden right away and permanently deleted after 30 days. Sign back in within 30 days to cancel.")
                 .font(.manrope(.caption))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1506,13 +1531,20 @@ struct DeleteAccountPanel: View {
             Button(role: .destructive) {
                 showDeleteConfirm = true
             } label: {
-                Text("Delete My Account")
-                    .font(.manrope(.subheadline, weight: .semibold))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
+                Group {
+                    if isDeleting {
+                        ProgressView().tint(.red)
+                    } else {
+                        Text("Delete My Account")
+                    }
+                }
+                .font(.manrope(.subheadline, weight: .semibold))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
             }
             .buttonStyle(.bordered)
             .tint(.red)
+            .disabled(isDeleting)
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1522,26 +1554,22 @@ struct DeleteAccountPanel: View {
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .strokeBorder(Theme.hairline, lineWidth: 1)
         )
-        .confirmationDialog(
-            "Delete account permanently?",
-            isPresented: $showDeleteConfirm,
-            titleVisibility: .visible
-        ) {
-            Button("Delete permanently", role: .destructive) {
-                deleteConfirmWord = ""
-                showDeletePasswordSheet = true
-            }
+        .alert("Delete your account?", isPresented: $showDeleteConfirm) {
             Button("Cancel", role: .cancel) {}
+            Button("Delete account", role: .destructive) {
+                Task {
+                    isDeleting = true
+                    await authViewModel.requestAccountDeletion()
+                    isDeleting = false
+                }
+            }
         } message: {
-            Text("This removes your profile and sign-in. This cannot be undone.")
-        }
-        .sheet(isPresented: $showDeletePasswordSheet) {
-            DeleteAccountConfirmSheet(
-                confirmWord: $deleteConfirmWord,
-                isDeleting: $isDeleting,
-                isPresented: $showDeletePasswordSheet
-            )
-            .environmentObject(authViewModel)
+            Text("""
+            Your account and posts are hidden right away. After 30 days, everything is permanently deleted: \
+            your profile, posts, comments and chats.
+
+            Changed your mind? Just sign back in within 30 days to cancel.
+            """)
         }
         .alert(
             "Something went wrong",
@@ -1559,35 +1587,32 @@ struct DeleteAccountPanel: View {
     }
 }
 
+/// Profile → Settings → Delete account: explains the 30-day window, then confirms.
 struct DeleteAccountConfirmSheet: View {
     @Binding var confirmWord: String
     @Binding var isDeleting: Bool
     @Binding var isPresented: Bool
     @EnvironmentObject var authViewModel: AuthViewModel
 
-    private var typedDelete: Bool {
-        confirmWord.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "delete"
-    }
-
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 20) {
-                Text("Type DELETE to permanently delete your account. This cannot be undone.")
-                    .font(.manrope(.subheadline))
-                    .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Delete your account?")
+                    .font(.manrope(.title3, weight: .bold))
+                    .foregroundStyle(Theme.textPrimary)
 
-                TextField("delete", text: $confirmWord)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .font(.manrope(.body))
-                    .padding()
-                    .background(Color(.secondarySystemGroupedBackground))
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                VStack(alignment: .leading, spacing: 10) {
+                    Label("Your account and posts are hidden right away.", systemImage: "eye.slash")
+                    Label("After 30 days, everything is permanently deleted: your profile, posts, comments and chats.", systemImage: "trash")
+                    Label("Changed your mind? Sign back in within 30 days to cancel.", systemImage: "arrow.uturn.backward")
+                }
+                .font(.manrope(.subheadline))
+                .foregroundStyle(Theme.textSecondary)
 
                 Button {
                     Task {
                         isDeleting = true
-                        await authViewModel.deleteAccount(password: nil)
+                        await authViewModel.requestAccountDeletion()
                         isDeleting = false
                         if authViewModel.profileActionError == nil {
                             isPresented = false
@@ -1596,10 +1621,9 @@ struct DeleteAccountConfirmSheet: View {
                 } label: {
                     Group {
                         if isDeleting {
-                            ProgressView()
-                                .tint(.white)
+                            ProgressView().tint(.white)
                         } else {
-                            Text("Delete permanently")
+                            Text("Delete account")
                         }
                     }
                     .font(.manrope(.body, weight: .semibold))
@@ -1608,20 +1632,21 @@ struct DeleteAccountConfirmSheet: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.red)
-                .disabled(isDeleting || !typedDelete)
+                .disabled(isDeleting)
+                .padding(.top, 8)
+
                 Spacer()
             }
             .padding()
-            .navigationTitle("Confirm deletion")
+            .background(Theme.background)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        isPresented = false
-                    }
+                    Button("Cancel") { isPresented = false }
                 }
             }
         }
+        .presentationDetents([.medium])
     }
 }
 

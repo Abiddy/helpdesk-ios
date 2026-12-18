@@ -35,6 +35,10 @@ struct PostDetailView: View {
     @State private var isTogglingBoost = false
     @State private var showOfferConfirm = false
     @State private var offerSubmitted = false
+    @State private var chatTarget: MessageRequestService.DirectChatTarget?
+    @State private var showChat = false
+    @State private var isOpeningChat = false
+    @State private var messageError: String?
 
     private let postService = PostService()
     private let teal = Constants.UI.helpCardTeal
@@ -112,6 +116,27 @@ struct PostDetailView: View {
         .background(Theme.background)
         .toolbar(.hidden, for: .navigationBar)
         .navigationBarBackButtonHidden(true)
+        .navigationDestination(isPresented: $showChat) {
+            if let chatTarget {
+                DirectChatView(
+                    chatId: chatTarget.chatId,
+                    otherUserId: chatTarget.otherUserId,
+                    otherUserName: chatTarget.otherUserName,
+                    linkedPostId: chatTarget.postId,
+                    linkedPostTitle: chatTarget.postTitle,
+                    sourceType: "post",
+                    hideMainTabBar: hideMainTabBar
+                )
+            }
+        }
+        .alert(
+            "Couldn’t open chat",
+            isPresented: Binding(get: { messageError != nil }, set: { if !$0 { messageError = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(messageError ?? "")
+        }
         .confirmationDialog(
             "Send an offer?",
             isPresented: $showOfferConfirm,
@@ -305,32 +330,49 @@ struct PostDetailView: View {
                 .accessibilityLabel(isBoosted ? "Remove boost" : "Boost post")
 
                 if !isOwnPost {
+                    // Message replaces Offer: opens a chat with the poster straight away.
                     Button {
-                        guard !offerSubmitted else { return }
-                        showOfferConfirm = true
+                        Task { await openChat() }
                     } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: offerSubmitted ? "checkmark" : "handshake")
-                                .font(.system(size: 10, weight: .bold))
-                            Text(offerSubmitted ? "Sent" : "Offer")
-                                .font(.manropeScaled(baseSize: 12, relativeTo: .caption, weight: .bold))
-                                .lineLimit(1)
+                        Group {
+                            if isOpeningChat {
+                                ProgressView().controlSize(.small)
+                            } else {
+                                Image("IconMessage")
+                                    .renderingMode(.template)
+                                    .resizable()
+                                    .scaledToFit()
+                            }
                         }
-                        .foregroundStyle(.white)
-                        .padding(.leading, 9)
-                        .padding(.trailing, 11)
-                        .frame(height: 28)
-                        .background(offerSubmitted ? offerGreen.opacity(0.55) : offerGreen)
-                        .clipShape(Capsule())
-                        .fixedSize()
+                        .frame(width: 21, height: 21)
+                        .foregroundStyle(actionInk)
+                        .frame(height: 32)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plainTap)
-                    .disabled(offerSubmitted)
-                    .accessibilityLabel(offerSubmitted ? "Offer sent" : "Offer help")
+                    .disabled(isOpeningChat)
+                    .accessibilityLabel("Message the poster")
                 }
             }
 
             Spacer(minLength: 0)
+
+            ShareLink(
+                item: Constants.shareURL(postId: post.id),
+                subject: Text(post.title.isEmpty ? String(post.body.prefix(80)) : post.title),
+                message: Text("\(post.title.isEmpty ? String(post.body.prefix(80)) : post.title) — on HelpDesk")
+            ) {
+                Image("IconShare")
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 21, height: 21)
+                    .foregroundStyle(actionInk)
+                    .frame(width: 34, height: 32)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plainTap)
+            .accessibilityLabel("Share post")
 
             Button {
                 Task { await savedPostsService.toggleSave(postId: post.id) }
@@ -557,6 +599,18 @@ struct PostDetailView: View {
             if was { boosts.append(currentUserId) } else { boosts.removeAll { $0 == currentUserId } }
         }
         isTogglingBoost = false
+    }
+
+    private func openChat() async {
+        guard !isOpeningChat else { return }
+        isOpeningChat = true
+        defer { isOpeningChat = false }
+        do {
+            chatTarget = try await messageRequestService.startDirectChat(post: post)
+            showChat = true
+        } catch {
+            messageError = error.localizedDescription
+        }
     }
 
     private func sendOffer() async {

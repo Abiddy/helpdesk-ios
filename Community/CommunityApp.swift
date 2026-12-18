@@ -18,6 +18,8 @@ struct CommunityApp: App {
     @StateObject private var messageRequestService = MessageRequestService()
     @StateObject private var moderationService = ModerationService()
     @StateObject private var notificationService = NotificationService()
+    @StateObject private var deepLinkRouter = DeepLinkRouter()
+    @StateObject private var supportService = SupportService()
 
     init() {
         // Dark ivy everywhere UIKit draws its own backgrounds (List, Form, nav bars).
@@ -46,6 +48,10 @@ struct CommunityApp: App {
                 .environmentObject(messageRequestService)
                 .environmentObject(moderationService)
                 .environmentObject(notificationService)
+                .environmentObject(deepLinkRouter)
+                .environmentObject(supportService)
+                // Shared post links (Universal Links and helpdesk://post/<id>).
+                .onOpenURL { url in deepLinkRouter.handle(url) }
                 .modelContainer(for: [User.self, Circle.self, Message.self, Post.self, Comment.self, HelpCard.self])
                 .task {
                     await followService.loadFollowing()
